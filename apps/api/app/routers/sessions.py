@@ -3,7 +3,14 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.load.acwr import compute_session_load, evaluate_athlete_load
-from app.models import AthleteProfile, CoachActionNote, FormClip, SessionAttendance, TrainingSession, User
+from app.models import (
+    AthleteProfile,
+    CoachActionNote,
+    FormClip,
+    SessionAttendance,
+    TrainingSession,
+    User,
+)
 from app.schemas.privacy import CoachNoteCreate, SessionCreate
 from app.security import require_roles
 from app.services.views import get_athlete_attendances

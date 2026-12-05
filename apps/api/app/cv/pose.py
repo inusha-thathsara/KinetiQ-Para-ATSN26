@@ -81,7 +81,7 @@ def transcode_h264(raw_mp4: Path, out_mp4: Path) -> Path:
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an",
         str(out_mp4),
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    res = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=90)
     if res.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 0:
         if raw_mp4 != out_mp4 and raw_mp4.exists():
             raw_mp4.unlink(missing_ok=True)
@@ -148,7 +148,7 @@ def process_video_pose(
     out_w = max(2, int(width * scale) // 2 * 2)
     out_h = max(2, int(height * scale) // 2 * 2)
 
-    stride = max(1, int(round(src_fps / target_fps)))
+    stride = max(1, round(src_fps / target_fps))
     effective_fps = src_fps / stride
     max_src_frames = int(src_fps * max_seconds)
 
@@ -219,7 +219,7 @@ def process_video_pose(
     keyframe_filenames: list[str] = []
     if annotated_frames:
         n = len(annotated_frames)
-        indices = sorted({int(round(i * (n - 1) / 3)) for i in range(min(4, n))})
+        indices = sorted({round(i * (n - 1) / 3) for i in range(min(4, n))})
         for ki, idx in enumerate(indices):
             kf_name = f"{clip_prefix}_kf_{ki + 1}.jpg"
             kf_path = settings.storage_dir / kf_name
@@ -395,8 +395,8 @@ def generate_synthetic_demo_clip(
                 for a, b in [(g_sh, g_hip), (g_sh, g_wr), (g_hip, g_kn), (g_kn, g_an)]:
                     cv2.line(img, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), (250, 204, 21), 3, cv2.LINE_AA)
                 pose2 = {k: dict(val) for k, val in pose1.items()}
-                for k in pose2:
-                    pose2[k]["x"] = max(0.05, pose2[k]["x"] - 0.17)
+                for val2 in pose2.values():
+                    val2["x"] = max(0.05, val2["x"] - 0.17)
                 pose2["right_wrist"]["x"] = g_wr[0] / w
                 pose2["right_wrist"]["y"] = g_wr[1] / h
                 pose2["right_ankle"]["x"] = g_an[0] / w

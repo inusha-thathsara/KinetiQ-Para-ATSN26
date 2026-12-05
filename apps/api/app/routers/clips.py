@@ -17,7 +17,7 @@ from app.database import SessionLocal, get_db
 from app.load.acwr import evaluate_athlete_load
 from app.models import AthleteProfile, FormClip, User
 from app.schemas.privacy import DemoClipAnalyzeRequest, PrivateClipView
-from app.security import get_current_user, require_roles
+from app.security import require_roles
 from app.services.views import (
     get_athlete_attendances,
     refresh_scout_summary_from_safe_view,

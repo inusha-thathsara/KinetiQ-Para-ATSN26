@@ -145,6 +145,9 @@ def evaluate_and_update_baseline(
                     rec.mad_val = round(mad, 2)
                     rec.sample_count = len(hist)
 
+    if update_baseline:
+        db.flush()
+
     if not baseline_ready:
         risk_level = "baseline_building"
         form_score = 84.0

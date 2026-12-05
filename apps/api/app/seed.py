@@ -55,8 +55,25 @@ def _ensure_seeded_clip_media(
     return mp4_name, kf_names
 
 
+def _refresh_stale_demo_dates(db: Session) -> None:
+    """Keep seeded demo sessions/clips aligned to today so local demos stay current across days."""
+    today = date.today()
+    latest_sess = db.query(TrainingSession).order_by(TrainingSession.session_date.desc()).first()
+    if not latest_sess:
+        return
+    shift_days = (today - latest_sess.session_date).days
+    if shift_days <= 2:
+        return
+    for s in db.query(TrainingSession).all():
+        s.session_date = s.session_date + timedelta(days=shift_days)
+    for c in db.query(FormClip).filter_by(is_demo_sample=True).all():
+        c.recorded_at = c.recorded_at + timedelta(days=shift_days)
+    db.commit()
+
+
 def seed_demo_data(db: Session) -> None:
     if db.query(User).count() > 0:
+        _refresh_stale_demo_dates(db)
         return
 
     pw = hash_password("demo1234")

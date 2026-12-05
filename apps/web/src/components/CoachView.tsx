@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, ClipboardCheck, ShieldAlert, Volume2 } from "lucide-react";
 import { apiFetch, PrivateHealthView } from "@/lib/api";
 import { DICT, Lang, RISK_LABELS, trMap } from "@/lib/i18n";
@@ -33,6 +33,13 @@ export function CoachView({
     squad.filter((a) => a.limb_load_type === "upper_limb").map((a) => a.athlete_id)
   );
   const [submitting, setSubmitting] = useState(false);
+
+  // Populate default attendees once async squad data arrives
+  useEffect(() => {
+    if (squad.length > 0 && selectedIds.length === 0) {
+      setSelectedIds(squad.filter((a) => a.limb_load_type === limbType).map((a) => a.athlete_id));
+    }
+  }, [squad, limbType, selectedIds.length]);
 
   function toggleAttendee(id: number) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));

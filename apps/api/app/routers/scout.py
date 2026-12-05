@@ -47,9 +47,8 @@ def _filter_passports(
             )
             if not has_ev:
                 continue
-        if verified_only:
-            if not any(a.verification_tier != "self_reported" for a in p.achievements):
-                continue
+        if verified_only and not any(a.verification_tier != "self_reported" for a in p.achievements):
+            continue
         if max_seconds is not None:
             matching = [
                 a
