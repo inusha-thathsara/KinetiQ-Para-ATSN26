@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, ClipboardCheck, ShieldAlert, Volume2 } from "lucide-react";
 import { apiFetch, PrivateHealthView } from "@/lib/api";
 import { DICT, Lang, RISK_LABELS, trMap } from "@/lib/i18n";
@@ -29,20 +29,17 @@ export function CoachView({
   const [duration, setDuration] = useState("60");
   const [distance, setDistance] = useState("2800");
   const [rpe, setRpe] = useState("9");
-  const [selectedIds, setSelectedIds] = useState<number[]>(() =>
-    squad.filter((a) => a.limb_load_type === "upper_limb").map((a) => a.athlete_id)
-  );
+  const [customSelectedIds, setCustomSelectedIds] = useState<number[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Populate default attendees once async squad data arrives
-  useEffect(() => {
-    if (squad.length > 0 && selectedIds.length === 0) {
-      setSelectedIds(squad.filter((a) => a.limb_load_type === limbType).map((a) => a.athlete_id));
-    }
-  }, [squad, limbType, selectedIds.length]);
+  const selectedIds =
+    customSelectedIds ?? squad.filter((a) => a.limb_load_type === limbType).map((a) => a.athlete_id);
 
   function toggleAttendee(id: number) {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setCustomSelectedIds((prev) => {
+      const base = prev ?? selectedIds;
+      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+    });
   }
 
   async function handleLogSession(e: React.FormEvent) {
@@ -222,7 +219,7 @@ export function CoachView({
                       const v = e.target.value as "upper_limb" | "lower_limb";
                       setLimbType(v);
                       setEventGroup(v === "upper_limb" ? "Wheelchair T51-T54" : "Standing T11-T64");
-                      setSelectedIds(squad.filter((a) => a.limb_load_type === v).map((a) => a.athlete_id));
+                      setCustomSelectedIds(null);
                     }}
                     className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-slate-900"
                   >
