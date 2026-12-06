@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Accessibility, Shield, Sparkles, Users } from "lucide-react";
+import { Accessibility, LogIn, RefreshCw, Shield, Sparkles, Users } from "lucide-react";
 import { AccessibilityBar } from "@/components/AccessibilityBar";
 import { AthleteView } from "@/components/AthleteView";
 import { CoachView } from "@/components/CoachView";
@@ -23,6 +23,9 @@ export default function HomePage() {
   const [liveMessage, setLiveMessage] = useState("");
 
   const [demoAccounts, setDemoAccounts] = useState<DemoAccount[]>([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserSummary | null>(null);
   const [athleteData, setAthleteData] = useState<PrivateHealthView | null>(null);
@@ -47,12 +50,33 @@ export default function HomePage() {
     document.documentElement.style.setProperty("--base-font-size", `${Math.round(16 * (fontScale / 100))}px`);
   }, [fontScale]);
 
-  // Load seeded demo accounts on mount
-  useEffect(() => {
-    apiFetch<DemoAccount[]>("/api/auth/demo-accounts")
-      .then(setDemoAccounts)
-      .catch((err) => setError(`Backend unreachable at http://localhost:8000 (${(err as Error).message})`));
+  const fetchDemoAccounts = useCallback(async () => {
+    setLoadingAccounts(true);
+    setError(null);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const accounts = await apiFetch<DemoAccount[]>("/api/auth/demo-accounts");
+        setDemoAccounts(accounts);
+        setLoadingAccounts(false);
+        return;
+      } catch (err) {
+        if (attempt === 2) {
+          setError(`Backend unreachable (${(err as Error).message})`);
+        } else {
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+    }
+    setLoadingAccounts(false);
   }, []);
+
+  // Load seeded demo accounts on mount (with cold-start retry)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchDemoAccounts();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchDemoAccounts]);
 
   const stopSpeech = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -189,53 +213,117 @@ export default function HomePage() {
                 <p className="text-sm opacity-85">{t.loginSub}</p>
               </div>
 
-              <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-                {demoAccounts.map((acc) => {
-                  const roleLabel =
-                    acc.role === "athlete"
-                      ? t.roleAthlete
-                      : acc.role === "coach"
-                        ? t.roleCoach
-                        : t.roleScout;
-                  const accent =
-                    acc.role === "coach"
-                      ? "border-rose-300"
-                      : acc.role === "scout"
-                        ? "border-emerald-300"
-                        : "border-sky-300";
-                  return (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => loginAs(acc.email, acc.password)}
-                      className={`k-muted flex flex-col items-start justify-between gap-2 border-2 p-4 text-start transition hover:shadow-md ${accent}`}
-                    >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span className="rounded bg-[#1b365d] px-2 py-0.5 text-[11px] font-bold text-white">
-                          {roleLabel}
-                        </span>
-                        {acc.ipc_class && (
-                          <span className="rounded-full bg-sky-200 px-2 py-0.5 text-xs font-bold text-sky-950">
-                            IPC {acc.ipc_class}
+              {loadingAccounts ? (
+                <div className="mt-6 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm font-semibold text-sky-900">
+                  {t.loadingDemoAccounts}
+                </div>
+              ) : demoAccounts.length === 0 ? (
+                <div className="mt-6 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void fetchDemoAccounts()}
+                    className="k-btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold"
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    {t.retryLoad}
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+                  {demoAccounts.map((acc) => {
+                    const roleLabel =
+                      acc.role === "athlete"
+                        ? t.roleAthlete
+                        : acc.role === "coach"
+                          ? t.roleCoach
+                          : t.roleScout;
+                    const accent =
+                      acc.role === "coach"
+                        ? "border-rose-300"
+                        : acc.role === "scout"
+                          ? "border-emerald-300"
+                          : "border-sky-300";
+                    return (
+                      <button
+                        key={acc.email}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => loginAs(acc.email, acc.password)}
+                        className={`k-muted flex flex-col items-start justify-between gap-2 border-2 p-4 text-start transition hover:shadow-md ${accent}`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="rounded bg-[#1b365d] px-2 py-0.5 text-[11px] font-bold text-white">
+                            {roleLabel}
                           </span>
-                        )}
-                      </div>
-                      <div className="text-base font-bold">
-                        {lang === "ar" ? acc.full_name_ar : acc.full_name}
-                      </div>
-                      <div className="text-xs opacity-80">
-                        {acc.disability_category
-                          ? trMap(CATEGORY_LABELS, acc.disability_category, lang)
-                          : acc.email}
-                      </div>
-                      <span className="mt-1 text-xs font-bold text-sky-700">
-                        {t.enterAs} {roleLabel} {lang === "ar" ? "←" : "→"}
-                      </span>
+                          {acc.ipc_class && (
+                            <span className="rounded-full bg-sky-200 px-2 py-0.5 text-xs font-bold text-sky-950">
+                              IPC {acc.ipc_class}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-base font-bold">
+                          {lang === "ar" ? acc.full_name_ar : acc.full_name}
+                        </div>
+                        <div className="text-xs opacity-80">
+                          {acc.disability_category
+                            ? trMap(CATEGORY_LABELS, acc.disability_category, lang)
+                            : acc.email}
+                        </div>
+                        <span className="mt-1 text-xs font-bold text-sky-700">
+                          {t.enterAs} {roleLabel} {lang === "ar" ? "←" : "→"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Direct Email / Password Sign In Form */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void loginAs(emailInput, passwordInput);
+                }}
+                className="mt-6 rounded-xl border border-slate-200 bg-slate-50/80 p-4"
+              >
+                <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <LogIn className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                  {t.signInFormTitle}
+                </h2>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+                  <label className="block text-xs font-semibold text-slate-800 md:col-span-5">
+                    {t.emailLabel}
+                    <input
+                      type="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="tariq.t54@kinetiq.demo"
+                      required
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-800 md:col-span-4">
+                    {t.passwordLabel}
+                    <input
+                      type="password"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </label>
+                  <div className="md:col-span-3">
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="k-btn-primary w-full rounded-md px-4 py-2 text-sm font-bold disabled:opacity-50"
+                    >
+                      {loading ? t.signingInBtn : t.signInBtn}
                     </button>
-                  );
-                })}
-              </div>
+                  </div>
+                </div>
+              </form>
             </section>
 
             {/* 3 Feature Highlights */}
